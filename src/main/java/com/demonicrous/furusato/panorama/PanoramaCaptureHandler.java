@@ -8,12 +8,13 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.TextFormatting;
-import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.Side;
@@ -56,8 +57,8 @@ public final class PanoramaCaptureHandler {
     }
 
     @SubscribeEvent
-    public void onRenderWorldLast(RenderWorldLastEvent event) {
-        if (!capturing) return;
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (!capturing || event.phase != TickEvent.Phase.END) return;
         if (framesToWait-- > 0) return;
         Minecraft minecraft = Minecraft.getMinecraft();
         try {
@@ -128,21 +129,37 @@ public final class PanoramaCaptureHandler {
     }
 
     private static void saveSquareFramebuffer(Minecraft minecraft, File output) throws IOException {
-        int width = minecraft.displayWidth;
-        int height = minecraft.displayHeight;
+        Framebuffer framebuffer = minecraft.getFramebuffer();
+        boolean framebufferEnabled = OpenGlHelper.isFramebufferEnabled();
+        int width = framebufferEnabled ? framebuffer.framebufferTextureWidth : minecraft.displayWidth;
+        int height = framebufferEnabled ? framebuffer.framebufferTextureHeight : minecraft.displayHeight;
         IntBuffer buffer = BufferUtils.createIntBuffer(width * height);
         int[] pixels = new int[width * height];
+        int previousPackAlignment = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
+        int previousUnpackAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
         GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
         buffer.clear();
         GL11.glReadPixels(0, 0, width, height, GL12.GL_BGRA,
                 GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buffer);
+        GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, previousPackAlignment);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
         buffer.get(pixels);
         TextureUtil.processPixelValues(pixels, width, height);
-        BufferedImage full = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        full.setRGB(0, 0, width, height, pixels, 0, width);
-        int size = Math.min(width, height);
-        BufferedImage square = full.getSubimage((width - size) / 2, (height - size) / 2, size, size);
+        int visibleWidth = framebufferEnabled ? framebuffer.framebufferWidth : width;
+        int visibleHeight = framebufferEnabled ? framebuffer.framebufferHeight : height;
+        BufferedImage full = new BufferedImage(visibleWidth, visibleHeight, BufferedImage.TYPE_INT_ARGB);
+        if (framebufferEnabled) {
+            int top = framebuffer.framebufferTextureHeight - framebuffer.framebufferHeight;
+            for (int y = top; y < framebuffer.framebufferTextureHeight; y++) {
+                full.setRGB(0, y - top, visibleWidth, 1, pixels, y * width, width);
+            }
+        } else {
+            full.setRGB(0, 0, width, height, pixels, 0, width);
+        }
+        int size = Math.min(visibleWidth, visibleHeight);
+        BufferedImage square = full.getSubimage(
+                (visibleWidth - size) / 2, (visibleHeight - size) / 2, size, size);
         ImageIO.write(square, "png", output);
     }
 
