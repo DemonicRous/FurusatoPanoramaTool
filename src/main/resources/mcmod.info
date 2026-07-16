@@ -2,10 +2,11 @@
   {
     "modid": "furusatopanoramatool",
     "name": "Furusato Panorama Tool",
-    "description": "Development-only cubemap panorama capture tool.",
+    "description": "Client-side cubemap panorama capture tool for Minecraft Forge 1.12.2.",
     "version": "${mod_version}",
     "mcversion": "${mc_version}",
     "authorList": ["DemonicRous"],
-    "dependencies": ["required-after:forge@[14.23.5.2847,)"]
+    "dependencies": ["required-after:forge@[14.23.5.2847,)"],
+    "clientSideOnly": true
   }
 ]
