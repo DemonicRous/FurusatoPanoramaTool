@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "furusatopanoramatool",
+    "name": "Furusato Panorama Tool",
+    "description": "Development-only cubemap panorama capture tool.",
+    "version": "${mod_version}",
+    "mcversion": "${mc_version}",
+    "authorList": ["DemonicRous"],
+    "dependencies": ["required-after:forge@[14.23.5.2847,)"]
+  }
+]
